@@ -1,0 +1,40 @@
+// Each #kernel tells which function to compile; you can have many kernels
+#pragma kernel CSMain
+
+struct bufferT
+{
+    int3 logInfo;
+    int2 pos;
+    //int step;
+};
+
+static const uint3 disPatch = {1,8,1};
+static const uint3 groupSize = {16,1,1};
+
+RWStructuredBuffer<bufferT> resultOut;
+// Create a RenderTexture with enableRandomWrite flag and set it
+// with cs.SetTexture
+RWTexture2D<uint> RtResult;
+
+[numthreads(16,1,1)]
+void CSMain (uint3 groupThreadId : SV_GroupThreadID, uint3 groupId : SV_GroupId, uint3 id : SV_DispatchThreadID)
+{
+    uint localGroupIndex = groupThreadId.z * groupSize.x * groupSize.y
+    + groupThreadId.y * groupSize.x + groupThreadId.x; //计算localGroupindex
+    
+    uint groupIndex = groupId.z * disPatch.x * disPatch.y + groupId.y* disPatch.x + groupId.x;
+    
+    int theIndex = disPatch.x*disPatch.y*groupSize.x*groupSize.y*id.z + id.y * disPatch.x*groupSize.x
+    + id.x;
+    theIndex = groupIndex * groupSize.x * groupSize.y + localGroupIndex;
+    uint2 thePos = id.xy; 
+    bufferT bs;
+    bs.logInfo = id;
+    bs.pos = thePos;
+    resultOut[theIndex] = bs;
+    RtResult[thePos] = theIndex;
+   //resultOut.Append(id.xy);
+    // TODO: insert actual code here!
+
+    //Result[id.xy] = 0.001 * groupThreadId.x;
+}

@@ -1,0 +1,61 @@
+// Each #kernel tells which function to compile; you can have many kernels
+#pragma kernel CSMain
+
+struct bufferS
+{
+    int2 logInfo;
+    //int2 pos1;
+    //int step;
+};
+
+static const uint3 disPatch = {2,5,1};
+static const uint3 groupSize = {4,4,1};
+
+shared RWStructuredBuffer<int> shareData;
+// Create a RenderTexture with enableRandomWrite flag and set it
+// with cs.SetTexture
+
+//Texture1D<float4> imageIn;
+//RWTexture2D<float4> imageOut;
+
+StructuredBuffer<int> bufferIn;
+//RWStructuredBuffer<float> bufferOut;
+AppendStructuredBuffer<bufferS> resultOut;
+
+[numthreads(4,4,1)]
+void CSMain (uint3 groupThreadId : SV_GroupThreadID, uint3 groupId : SV_GroupId, uint3 dispatchId : SV_DispatchThreadID)
+{
+    // TODO: insert actual code here!
+    uint localGroupIndex = groupThreadId.z * groupSize.x * groupSize.y
+    + groupThreadId.y * groupSize.x + groupThreadId.x; //计算localGroupindex
+    uint tempIndex = localGroupIndex * 2;
+    uint groupIndex = groupId.z * disPatch.x * disPatch.y + groupId.y* disPatch.x + groupId.x;
+    int2 P = int2(tempIndex, groupIndex);
+    bufferS bs;
+    bs.logInfo = P;
+    resultOut.Append(bs);
+    
+    shareData[tempIndex] = bufferIn[tempIndex];// imageIn[P];
+    shareData[tempIndex + 1] = bufferIn[tempIndex+1]; //imageIn[P + int2(1, 0)];
+
+    //GroupMemoryBarrierWithGroupSync();
+    //GroupMemoryBarrier();
+    
+     uint rdIndex;
+     uint wrIndex;
+     uint mask;
+     uint step;
+     const int groupNum = groupSize.x * groupSize.y * groupSize.z;
+     const uint steps = uint(log2(groupNum)) + 1;
+    
+     for (step = 0; step < steps; step++)
+     {
+         mask = (1 << step) - 1;
+         rdIndex = ((localGroupIndex >> step) << (step + 1)) + mask;
+         wrIndex = rdIndex + 1 + (localGroupIndex & mask);
+         shareData[wrIndex] += shareData[rdIndex];
+         //GroupMemoryBarrier();
+     }
+    //imageOut[P.xy] = shared_data[localGroupIndex * 2];
+    //imageOut[P.xy + int2(1,0)] = shared_data[localGroupIndex * 2 + 1];
+}
