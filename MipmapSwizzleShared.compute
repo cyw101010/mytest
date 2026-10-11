@@ -1,0 +1,215 @@
+// MipmapSwizzleShared.compute
+// 单次 Dispatch + groupshared + Thread Block Swizzle 的 Mipmap 链生成器
+//
+// 每个线程组处理 mip0 的一个 16x16 瓦片，组内协作逐级下采样：
+//   mip0(16) -> mip1(8) -> mip2(4) -> mip3(2) -> mip4(1)
+// 全部在 groupshared 中传递，无需每级回读 VRAM。
+// 线程组的空间位置采用 Morton Z 序排列，提升 L2 Cache 命中率。
+
+#pragma kernel GenerateMipChain
+
+// ============================================================================
+// 配置
+// ============================================================================
+
+#define TILE_SIZE        16   // 线程组在 mip0 处理的瓦片尺寸（= numthreads）
+#define MIP_LEVELS        5   // 单次 dispatch 生成的 mip 级数（含 mip0 输入）
+                               // 16 -> 8 -> 4 -> 2 -> 1
+
+// ============================================================================
+// 纹理绑定
+// ============================================================================
+
+Texture2D<float4>    _SrcMip0;   // 输入：mip 0（只读）
+RWTexture2D<float4>  _DstMip1;   // 输出：mip 1
+RWTexture2D<float4>  _DstMip2;   // 输出：mip 2
+RWTexture2D<float4>  _DstMip3;   // 输出：mip 3
+RWTexture2D<float4>  _DstMip4;   // 输出：mip 4
+
+int2 _SrcSize;   // mip 0 的尺寸（宽高）
+int  _BaseMip;   // 本次 dispatch 起始的 mip 层级（用于链式调度时偏移）
+
+// ============================================================================
+// Morton Code 辅助函数（Thread Block Swizzle 核心）
+// ============================================================================
+
+uint Compact1By1(uint n)
+{
+    n &= 0x55555555;
+    n = (n ^ (n >> 1)) & 0x33333333;
+    n = (n ^ (n >> 2)) & 0x0f0f0f0f;
+    n = (n ^ (n >> 4)) & 0x00ff00ff;
+    n = (n ^ (n >> 8)) & 0x0000ffff;
+    return n;
+}
+
+// 把线性 ID 解码为 Z 序坐标 (x, y)
+void DecodeMorton2D(uint code, out uint bx, out uint by)
+{
+    bx = Compact1By1(code & 0x55555555);
+    by = Compact1By1((code >> 1) & 0x55555555);
+}
+
+// 计算 >= v 的最小 2 的幂
+uint NextPow2(uint v)
+{
+    uint p = 1;
+    while (p < v) p <<= 1;
+    return p;
+}
+
+// ============================================================================
+// 线程组共享内存：逐级下采样的数据通道
+// ============================================================================
+
+groupshared float4 gs_mip0[TILE_SIZE][TILE_SIZE];   // 16x16（从 VRAM 载入）
+groupshared float4 gs_mip1[8][8];                    // 8x8
+groupshared float4 gs_mip2[4][4];                    // 4x4
+groupshared float4 gs_mip3[2][2];                    // 2x2
+groupshared float4 gs_mip4;                          // 1x1
+
+// ============================================================================
+// 从 gs_mip0 的指定 2x2 左上角做盒式下采样
+// ============================================================================
+
+float4 Box2x2FromMip0(int2 topLeft)
+{
+    float4 a = gs_mip0[topLeft.y    ][topLeft.x    ];
+    float4 b = gs_mip0[topLeft.y    ][topLeft.x + 1];
+    float4 c = gs_mip0[topLeft.y + 1][topLeft.x    ];
+    float4 d = gs_mip0[topLeft.y + 1][topLeft.x + 1];
+    return (a + b + c + d) * 0.25;
+}
+
+// 从任意 float4[8][8] 风格的源做 2x2 下采样（用宏展开避免索引复杂度）
+#define BOX2(src, y, x) ((src)[y][x] + (src)[y][x+1] + (src)[y+1][x] + (src)[y+1][x+1]) * 0.25
+
+// ============================================================================
+// 主 Kernel
+// ============================================================================
+
+[numthreads(TILE_SIZE, TILE_SIZE, 1)]
+void GenerateMipChain(uint3 groupId : SV_GroupID,
+                      uint3 localId : SV_GroupThreadID)
+{
+    // ------------------------------------------------------------------------
+    // Step 1: Thread Block Swizzle —— 把 Row-major 的 groupId 映射为 Morton 空间坐标
+    // ------------------------------------------------------------------------
+
+    uint gridBlocksX = (uint)((_SrcSize.x + TILE_SIZE - 1) / TILE_SIZE);
+    uint gridBlocksY = (uint)((_SrcSize.y + TILE_SIZE - 1) / TILE_SIZE);
+
+    // 取方阵 2 的幂，保证 Morton 码能完整覆盖所有合法瓦片（非方阵/非 2 幂时靠边界检查过滤空洞）
+    uint padded = max(NextPow2(gridBlocksX), NextPow2(gridBlocksY));
+
+    // C# 端按 padded × padded Dispatch；这里用 padded 展开线性 ID，覆盖完整 Morton 空间
+    uint linearId = groupId.x + groupId.y * padded;
+
+    uint swizzleBx, swizzleBy;
+    DecodeMorton2D(linearId, out swizzleBx, out swizzleBy);
+
+    // 越界瓦片直接退出（padded 方阵产生的空洞）
+    if (swizzleBx >= gridBlocksX || swizzleBy >= gridBlocksY)
+    {
+        return;
+    }
+
+    // 本瓦片在 mip 0 空间的左上角
+    int2 tileOriginMip0 = int2(swizzleBx * TILE_SIZE, swizzleBy * TILE_SIZE);
+
+    // ------------------------------------------------------------------------
+    // Step 2: 载入 mip 0 的 16x16 瓦片到 groupshared
+    // ------------------------------------------------------------------------
+
+    int2 coord0 = tileOriginMip0 + int2(localId.x, localId.y);
+    int2 clamped = clamp(coord0, 0, _SrcSize - 1);   // 边缘 clamp 防止越界
+    gs_mip0[localId.y][localId.x] = _SrcMip0[clamped];
+
+    GroupMemoryBarrierWithGroupSync();   // 全组同步：确保 gs_mip0 全部就绪
+
+    // ------------------------------------------------------------------------
+    // Step 3: 生成 mip 1 —— 16x16 -> 8x8（只需 8x8 = 64 个线程）
+    // ------------------------------------------------------------------------
+
+    if (localId.x < 8 && localId.y < 8)
+    {
+        int2 topLeft = int2(localId.x * 2, localId.y * 2);
+        float4 v = Box2x2FromMip0(topLeft);
+
+        gs_mip1[localId.y][localId.x] = v;
+
+        // 写出到 mip 1（注意 _BaseMip 偏移：链式调度时 mip1 实际是 _BaseMip+1 层）
+        int2 dstSize1 = max(1, _SrcSize / 2);
+        int2 dstCoord1 = tileOriginMip0 / 2 + int2(localId.x, localId.y);
+        if (dstCoord1.x < dstSize1.x && dstCoord1.y < dstSize1.y)
+        {
+            _DstMip1[dstCoord1] = v;
+        }
+    }
+
+    GroupMemoryBarrierWithGroupSync();
+
+    // ------------------------------------------------------------------------
+    // Step 4: 生成 mip 2 —— 8x8 -> 4x4（只需 4x4 = 16 个线程）
+    // ------------------------------------------------------------------------
+
+    if (localId.x < 4 && localId.y < 4)
+    {
+        int2 tl = int2(localId.x * 2, localId.y * 2);
+        float4 v = (gs_mip1[tl.y][tl.x]     + gs_mip1[tl.y][tl.x + 1]
+                  + gs_mip1[tl.y + 1][tl.x] + gs_mip1[tl.y + 1][tl.x + 1]) * 0.25;
+
+        gs_mip2[localId.y][localId.x] = v;
+
+        int2 dstSize2 = max(1, _SrcSize / 4);
+        int2 dstCoord2 = tileOriginMip0 / 4 + int2(localId.x, localId.y);
+        if (dstCoord2.x < dstSize2.x && dstCoord2.y < dstSize2.y)
+        {
+            _DstMip2[dstCoord2] = v;
+        }
+    }
+
+    GroupMemoryBarrierWithGroupSync();
+
+    // ------------------------------------------------------------------------
+    // Step 5: 生成 mip 3 —— 4x4 -> 2x2（只需 2x2 = 4 个线程）
+    // ------------------------------------------------------------------------
+
+    if (localId.x < 2 && localId.y < 2)
+    {
+        int2 tl = int2(localId.x * 2, localId.y * 2);
+        float4 v = (gs_mip2[tl.y][tl.x]     + gs_mip2[tl.y][tl.x + 1]
+                  + gs_mip2[tl.y + 1][tl.x] + gs_mip2[tl.y + 1][tl.x + 1]) * 0.25;
+
+        gs_mip3[localId.y][localId.x] = v;
+
+        int2 dstSize3 = max(1, _SrcSize / 8);
+        int2 dstCoord3 = tileOriginMip0 / 8 + int2(localId.x, localId.y);
+        if (dstCoord3.x < dstSize3.x && dstCoord3.y < dstSize3.y)
+        {
+            _DstMip3[dstCoord3] = v;
+        }
+    }
+
+    GroupMemoryBarrierWithGroupSync();
+
+    // ------------------------------------------------------------------------
+    // Step 6: 生成 mip 4 —— 2x2 -> 1x1（只需 1 个线程）
+    // ------------------------------------------------------------------------
+
+    if (localId.x == 0 && localId.y == 0)
+    {
+        float4 v = (gs_mip3[0][0] + gs_mip3[0][1] + gs_mip3[1][0] + gs_mip3[1][1]) * 0.25;
+
+        gs_mip4 = v;
+
+        int2 dstSize4 = max(1, _SrcSize / 16);
+        int2 dstCoord4 = tileOriginMip0 / 16;
+        if (dstCoord4.x < dstSize4.x && dstCoord4.y < dstSize4.y)
+        {
+            _DstMip4[dstCoord4] = v;
+        }
+    }
+
+    // 注：mip 4 以下（< 1x1 瓦片）需要下一次 dispatch 接力，由 C# 端链式调度处理。
+}
