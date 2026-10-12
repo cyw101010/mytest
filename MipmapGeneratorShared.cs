@@ -78,15 +78,24 @@ public sealed class MipmapGeneratorShared
         _cs.SetInts(IdSrcSize, srcW, srcH);
         _cs.SetInt(IdBaseMip, baseMip);
 
-        // 线程组数量（覆盖 baseMip 层）
+        // 真实线程组数量
         int groupsX = Mathf.Max(1, (srcW + TileSize - 1) / TileSize);
         int groupsY = Mathf.Max(1, (srcH + TileSize - 1) / TileSize);
 
-        // 向上取整到 2 的幂方阵，与 Shader 中 Morton 解码对齐，确保非方阵/非 2 幂纹理的所有瓦片都被覆盖
-        int padded = 1;
-        while (padded < Mathf.Max(groupsX, groupsY)) padded <<= 1;
+        // 两维各自扩大到 2 的幂后 Dispatch，Shader 内部分区：
+        //   方阵区域(sq×sq) → Morton swizzle；剩余非方阵 → Row-major；边界检查过滤虚拟瓦片。
+        // 虚拟瓦片仅做解码即退出，开销可忽略；换来非 2 幂/极端长宽比也能享受大部分区域的 swizzle。
+        int pow2X = NextPow2(groupsX);
+        int pow2Y = NextPow2(groupsY);
+        _cs.Dispatch(_kernel, pow2X, pow2Y, 1);
+    }
 
-        _cs.Dispatch(_kernel, padded, padded, 1);
+    // >= v 的最小 2 的幂
+    private static int NextPow2(int v)
+    {
+        int p = 1;
+        while (p < v) p <<= 1;
+        return p;
     }
 
     /// <summary>

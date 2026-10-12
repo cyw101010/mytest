@@ -50,13 +50,14 @@ void DecodeMorton2D(uint code, out uint bx, out uint by)
     by = Compact1By1((code >> 1) & 0x55555555);
 }
 
-// 计算 >= v 的最小 2 的幂
+// >= v 的最小 2 的幂
 uint NextPow2(uint v)
 {
     uint p = 1;
     while (p < v) p <<= 1;
     return p;
 }
+
 
 // ============================================================================
 // 线程组共享内存：逐级下采样的数据通道
@@ -93,29 +94,48 @@ void GenerateMipChain(uint3 groupId : SV_GroupID,
                       uint3 localId : SV_GroupThreadID)
 {
     // ------------------------------------------------------------------------
-    // Step 1: Thread Block Swizzle —— 把 Row-major 的 groupId 映射为 Morton 空间坐标
+    // Step 1: 分区坐标映射 —— 方阵区域用 Morton swizzle，剩余非方阵用 Row-major
     // ------------------------------------------------------------------------
+    // 覆盖性保证：Dispatch 范围 = pow2X × pow2Y（两维各自扩到 2 幂），
+    //   并集 = 整个 padded 区域 ⊇ 真实 grid，无重叠无空洞；边界检查过滤虚拟瓦片。
+    //   虚拟瓦片仅做解码+判定即 return，开销可忽略。
 
     uint gridBlocksX = (uint)((_SrcSize.x + TILE_SIZE - 1) / TILE_SIZE);
     uint gridBlocksY = (uint)((_SrcSize.y + TILE_SIZE - 1) / TILE_SIZE);
 
-    // 取方阵 2 的幂，保证 Morton 码能完整覆盖所有合法瓦片（非方阵/非 2 幂时靠边界检查过滤空洞）
-    uint padded = max(NextPow2(gridBlocksX), NextPow2(gridBlocksY));
+    uint pow2X = NextPow2(gridBlocksX);
+    uint pow2Y = NextPow2(gridBlocksY);
+    uint sq    = min(pow2X, pow2Y);   // 最大可 swizzle 的方阵边长（2 的幂）
 
-    // C# 端按 padded × padded Dispatch；这里用 padded 展开线性 ID，覆盖完整 Morton 空间
-    uint linearId = groupId.x + groupId.y * padded;
+    uint px = groupId.x;   // padded 坐标 ∈[0, pow2X)
+    uint py = groupId.y;   // padded 坐标 ∈[0, pow2Y)
 
-    uint swizzleBx, swizzleBy;
-    DecodeMorton2D(linearId, out swizzleBx, out swizzleBy);
+    uint bx, by;
+    if (px < sq && py < sq)
+    {
+        // —— 方阵区域：在 sq×sq 上 Morton 双射，空间相邻瓦片执行时间相邻（L2 友好）
+        uint localId = px + py * sq;            // 方阵内行优先局部索引
+        uint big, small;
+        DecodeMorton2D(localId, out big, out small);
+        // 把较大维度放到偶低位，保证 sq×sq 方阵上双射无空洞
+        if (gridBlocksX >= gridBlocksY) { bx = big;   by = small; }
+        else                            { bx = small; by = big;   }
+    }
+    else
+    {
+        // —— 剩余非方阵区域：直接 Row-major，天然双射全覆盖（仅该区无 swizzle 收益）
+        bx = px;
+        by = py;
+    }
 
-    // 越界瓦片直接退出（padded 方阵产生的空洞）
-    if (swizzleBx >= gridBlocksX || swizzleBy >= gridBlocksY)
+    // 边界检查：过滤超出真实 grid 的虚拟瓦片
+    if (bx >= gridBlocksX || by >= gridBlocksY)
     {
         return;
     }
 
     // 本瓦片在 mip 0 空间的左上角
-    int2 tileOriginMip0 = int2(swizzleBx * TILE_SIZE, swizzleBy * TILE_SIZE);
+    int2 tileOriginMip0 = int2(bx * TILE_SIZE, by * TILE_SIZE);
 
     // ------------------------------------------------------------------------
     // Step 2: 载入 mip 0 的 16x16 瓦片到 groupshared
