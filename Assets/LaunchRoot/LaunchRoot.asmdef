@@ -1,0 +1,21 @@
+{
+    "name": "LaunchRoot",
+    "rootNamespace": "",
+    "references": [
+        "Launcher",
+        "game.Localization",
+        "game.mono",
+        "DragonPlus.ResourceManager",
+        "YooAsset",
+        "GameFoundation.Utils"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

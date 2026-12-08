@@ -1,0 +1,24 @@
+{
+    "name": "Launcher",
+    "rootNamespace": "",
+    "references": [
+        "HybridCLR.Runtime",
+        "Framework.Res.Config",
+        "CoreCode",
+        "DragonPlus.ResourceManager",
+        "YooAsset",
+        "game.Localization",
+        "StompyRobot.SRDebugger",
+        "SDK",
+        "GameFoundation.Utils"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

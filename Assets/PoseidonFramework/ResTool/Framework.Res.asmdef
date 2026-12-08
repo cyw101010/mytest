@@ -1,0 +1,31 @@
+{
+  "name": "Framework.Res",
+  "rootNamespace": "",
+  "references": [
+    "Unity.TextMeshPro",
+    "spine-unity",
+    "game.utils",
+    "DragonPlus.Core",
+    "DragonPlus.Network",
+    "DragonPlus.Native.Bridge",
+    "DragonPlus.Save",
+    "DragonPlus.Tracking",
+    "Framework.BI",
+    "Framework.Utils",
+    "BestHTTP",
+    "DragonPlus.Protocol",
+    "game.EventBus",
+    "Framework.Res.Config",
+    "DragonPlus.ResourceManager",
+    "DragonPlus.ResourceManager.Editor"
+  ],
+  "includePlatforms": [],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": true,
+  "defineConstraints": [],
+  "versionDefines": [],
+  "noEngineReferences": false
+}

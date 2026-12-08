@@ -1,0 +1,17 @@
+{
+    "name": "DragonPlus.ResourceManager",
+    "rootNamespace": "",
+    "references": [
+        "DragonPlus.Core",
+        "YooAsset"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

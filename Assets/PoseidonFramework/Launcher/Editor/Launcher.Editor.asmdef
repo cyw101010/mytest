@@ -1,0 +1,16 @@
+{
+    "name": "Launcher.Editor",
+    "rootNamespace": "",
+    "references": ["GUID:458c7a8da85d4e5491034b5b0da57340","GUID:ab59c1b15666c49cebf37170ef9d6ffd"],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

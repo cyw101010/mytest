@@ -1,0 +1,19 @@
+{
+    "name": "HotFixDllLoader",
+    "rootNamespace": "",
+    "references": [
+        "Launcher",
+        "HybridCLR.Runtime",
+        "DragonPlus.ResourceManager",
+        "Obfuz.Runtime"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

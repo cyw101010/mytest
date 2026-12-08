@@ -1,0 +1,26 @@
+{
+    "name": "Framework.ResRuntime.Utils",
+    "rootNamespace": "",
+    "references": [
+        "Unity.TextMeshPro",
+        "HybridCLR.Runtime",
+        "DragonPlus.Core",
+        "spine-csharp",
+        "spine-unity",
+        "Coffee.UIParticle",
+        "Unity.Timeline",
+        "DragonPlus.Network",
+        "DragonPlus.Tracking",
+        "DragonPlus.Protocol",
+        "SDK"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

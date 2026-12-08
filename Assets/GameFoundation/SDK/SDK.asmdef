@@ -1,0 +1,16 @@
+{
+    "name": "SDK",
+    "rootNamespace": "",
+    "references": [
+        "GUID:5d2130c3c9013469382d84ac52c803a3"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

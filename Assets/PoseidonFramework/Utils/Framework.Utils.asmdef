@@ -1,0 +1,22 @@
+{
+    "name": "Framework.Utils",
+    "rootNamespace": "",
+    "references": [
+        "Unity.RenderPipelines.Core.Runtime",
+        "game.Localization",
+        "game.EventBus",
+        "Lofelt.NiceVibrations",
+        "Unity.Timeline",
+        "SDK",
+        "DragonPlus.Save"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

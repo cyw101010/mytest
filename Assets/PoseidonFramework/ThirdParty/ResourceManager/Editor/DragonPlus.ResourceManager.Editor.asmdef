@@ -1,0 +1,22 @@
+{
+    "name": "DragonPlus.ResourceManager.Editor",
+    "rootNamespace": "",
+    "references": [
+        "DragonPlus.ResourceManager",
+        "YooAsset",
+        "YooAsset.Editor",
+        "Game.Core",
+        "SDK"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

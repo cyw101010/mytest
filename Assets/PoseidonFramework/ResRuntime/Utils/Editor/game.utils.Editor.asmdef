@@ -1,0 +1,21 @@
+{
+    "name": "game.utils.Editor",
+    "rootNamespace": "",
+    "references": [
+        "game.utils",
+        "UnityEditor.UI",
+        "game.mono",
+        "Framework.ResRuntime.Utils"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

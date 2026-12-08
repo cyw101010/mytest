@@ -1,0 +1,39 @@
+<linker>
+    <assembly fullname="AudioSource" preserve="all"/>
+    <assembly fullname="DragonPlus.Save" preserve="all"/>
+    <assembly fullname="DragonPlus.Tracking" preserve="all"/>
+    <assembly fullname="DragonPlus.Network" preserve="all"/>
+    <assembly fullname="DragonPlus.Network.BestHttp" preserve="all"/>
+    <assembly fullname="DragonPlus.Protocol" preserve="all"/>
+    <assembly fullname="DragonPlus.Native.Bridge" preserve="all"/>
+    <assembly fullname="DragonPlus.InAppPurchasing" preserve="all"/>
+    <assembly fullname="DragonPlus.Haptics" preserve="all"/>
+    <assembly fullname="DragonPlus.Core" preserve="all"/>
+    <assembly fullname="AppleAuth" preserve="all"/>
+    <assembly fullname="DragonPlus.Ad.Max" preserve="all"/>
+    <assembly fullname="DragonPlus.Ad" preserve="all"/>
+    <assembly fullname="DragonPlus.Account" preserve="all"/>
+    <assembly fullname="DragonPlus.GooglePlay" preserve="all"/>
+    <assembly fullname="DragonPlus.Config.Hub" preserve="all"/>
+    <assembly fullname="Facebook.Unity.Android" preserve="all"/>
+    <assembly fullname="Facebook.Unity.iOS" preserve="all"/>
+    <assembly fullname="game.EventBus" preserve="all"/>
+    <assembly fullname="game.Localization" preserve="all"/>
+    <assembly fullname="game.Mono" preserve="all"/>
+    <assembly fullname="Adjust.SDK" preserve="all"/>
+    <assembly fullname="Cinemachine" preserve="all"/>
+    <assembly fullname="CoreCode" preserve="all"/>
+    <assembly fullname="UIEffect" preserve="all"/>
+    <assembly fullname="Scripts.Protocol" preserve="all"/>
+    <assembly fullname="UnityEngine">
+        <type fullname="UnityEngine.BoxCollider" preserve="all"/>
+        <type fullname="UnityEngine.BoxCollider2D" preserve="all"/>
+        <type fullname="UnityEngine.MeshCollider" preserve="all"/>
+        <type fullname="UnityEngine.Collider" preserve="all"/>
+        <type fullname="UnityEngine.SphereCollider" preserve="all"/>
+        <type fullname="UnityEngine.Animation" preserve="all"/>
+        <type fullname="UnityEngine.SpriteMask" preserve="all"/>
+        <type fullname="UnityEngine.RenderTexture" preserve="all"/>
+        <type fullname="UnityEngine.SkinnedMeshRenderer" preserve="all"/>
+    </assembly>
+</linker>
